@@ -79,23 +79,18 @@ def make_rows(elements):
 
     for item in elements:
         tags = item.get("tags", {})
-        name = tags.get("name", "")
+        name = tags.get("name", "").strip()
+
         if not name:
             continue
-
-        address_parts = [
-            tags.get("addr:housenumber", ""),
-            tags.get("addr:street", ""),
-            tags.get("addr:suburb", ""),
-            tags.get("addr:city", ""),
-            tags.get("addr:postcode", "")
-        ]
-        address = ", ".join(x for x in address_parts if x)
 
         phone = (
             tags.get("phone")
             or tags.get("contact:phone")
             or tags.get("mobile")
+            or tags.get("contact:mobile")
+            or tags.get("contact:whatsapp")
+            or tags.get("whatsapp")
             or ""
         )
 
@@ -105,18 +100,42 @@ def make_rows(elements):
             or ""
         )
 
-        key = (name.lower(), address.lower())
+        address_parts = [
+            tags.get("addr:housenumber", ""),
+            tags.get("addr:street", ""),
+            tags.get("addr:suburb", ""),
+            tags.get("addr:city", ""),
+            tags.get("addr:district", ""),
+            tags.get("addr:state", ""),
+            tags.get("addr:postcode", "")
+        ]
+
+        address = ", ".join(
+            x for x in address_parts if x
+        )
+
+        turnover = (
+            tags.get("annual_turnover")
+            or tags.get("turnover")
+            or "Not publicly listed"
+        )
+
+        location = address or "Address not available"
+
+        key = (name.lower(), phone.lower(), location.lower())
+
         if key in seen:
             continue
+
         seen.add(key)
 
         rows.append({
             "Business Name": name,
-            "Phone Number": phone,
-            "Address": address,
-            "Website": website,
-            "Latitude": item.get("lat", item.get("center", {}).get("lat", "")),
-            "Longitude": item.get("lon", item.get("center", {}).get("lon", ""))
+            "Phone Number": phone or "Not available",
+            "Phone Status": "Available" if phone else "Not available",
+            "Annual Turnover": turnover,
+            "Location": location,
+            "Website": website or "Not available"
         })
 
     return rows
