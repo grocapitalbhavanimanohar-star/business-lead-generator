@@ -1,194 +1,174 @@
 import streamlit as st
 import requests
 import pandas as pd
-import io
+from io import BytesIO
 
-st.set_page_config(page_title="Business Lead Generator", page_icon="📊", layout="wide")
+st.set_page_config(page_title="Business Lead Generator", layout="wide")
 
-st.title("📊 Business Lead Generator")
-st.caption("Find publicly listed business information")
+st.title("Business Loan Lead Generator")
+st.caption("Find business contacts by location using OpenStreetMap data.")
 
-HEADERS = {
-    "User-Agent": "OfficeBusinessLeadGenerator/1.0 (business research app)"
+city = st.text_input("Enter City / District", placeholder="Example: Vijayawada")
+category = st.selectbox(
+    "Business Category",
+    ["All Businesses", "Manufacturing", "Wholesale", "Retail",
+     "Hotels", "Restaurants", "Offices", "Industrial"]
+)
+radius = st.slider("Search Radius (KM)", 5, 200, 25)
+
+categories = {
+    "Manufacturing": ('craft', 'manufacturer'),
+    "Wholesale": ('shop', 'wholesale'),
+    "Retail": ('shop', None),
+    "Hotels": ('tourism', 'hotel'),
+    "Restaurants": ('amenity', 'restaurant'),
+    "Offices": ('office', None),
+    "Industrial": ('landuse', 'industrial')
 }
 
-CATEGORIES = {
-    "All Business Types": [
-        'nwr["name"]["shop"]',
-        'nwr["name"]["office"]',
-        'nwr["name"]["craft"]',
-        'nwr["name"]["industrial"]',
-        'nwr["name"]["wholesale"]',
-        'nwr["name"]["amenity"~"bank|hospital|clinic|pharmacy|restaurant"]',
-        'nwr["name"]["tourism"~"hotel|guest_house"]'
-    ],
-    "Retail Shops": ['nwr["name"]["shop"]'],
-    "Manufacturers": [
-        'nwr["name"]["industrial"]',
-        'nwr["name"]["craft"]',
-        'nwr["name"]["man_made"="works"]'
-    ],
-    "Wholesalers": ['nwr["name"]["wholesale"]'],
-    "Hospitals": ['nwr["name"]["amenity"="hospital"]'],
-    "Banks": ['nwr["name"]["amenity"="bank"]'],
-    "Pharmacies": ['nwr["name"]["amenity"="pharmacy"]'],
-    "Hotels": ['nwr["name"]["tourism"="hotel"]'],
-    "Restaurants": ['nwr["name"]["amenity"="restaurant"]'],
-    "Offices": ['nwr["name"]["office"]']
-}
-
-@st.cache_data(ttl=21600)
-def find_city(city):
-    url = "https://nominatim.openstreetmap.org/search"
-    response = requests.get(
-        url,
-        params={"q": city, "format": "jsonv2", "limit": 1},
-        headers=HEADERS,
-        timeout=20
-    )
-    response.raise_for_status()
-    data = response.json()
-    if not data:
-        return None
-    return float(data[0]["lat"]), float(data[0]["lon"])
-
-@st.cache_data(ttl=3600)
-def get_businesses(lat, lon, category, radius):
-    selectors = CATEGORIES[category]
-    query = (
-        '[out:json][timeout:45];('
-        + "".join(
-            f'{s}(around:{radius * 1000},{lat},{lon});'
-            for s in selectors
-        )
-        + ');out center tags 100;'
-    )
-
-    response = requests.post(
-        "https://overpass-api.de/interpreter",
-        data={"data": query},
-        headers=HEADERS,
-        timeout=60
-    )
-    response.raise_for_status()
-    return response.json().get("elements", [])
-
-def make_rows(elements):
-    rows = []
-    seen = set()
-
-    for item in elements:
-        tags = item.get("tags", {})
-        name = tags.get("name", "").strip()
-
-        if not name:
-            continue
-
-        phone = (
-            tags.get("phone")
-            or tags.get("contact:phone")
-            or tags.get("mobile")
-            or tags.get("contact:mobile")
-            or tags.get("contact:whatsapp")
-            or tags.get("whatsapp")
-            or ""
-        )
-
-        website = (
-            tags.get("website")
-            or tags.get("contact:website")
-            or ""
-        )
-
-        address_parts = [
-            tags.get("addr:housenumber", ""),
-            tags.get("addr:street", ""),
-            tags.get("addr:suburb", ""),
-            tags.get("addr:city", ""),
-            tags.get("addr:district", ""),
-            tags.get("addr:state", ""),
-            tags.get("addr:postcode", "")
-        ]
-
-        address = ", ".join(
-            x for x in address_parts if x
-        )
-
-        turnover = (
-            tags.get("annual_turnover")
-            or tags.get("turnover")
-            or "Not publicly listed"
-        )
-
-        location = address or "Address not available"
-
-        key = (name.lower(), phone.lower(), location.lower())
-
-        if key in seen:
-            continue
-
-        seen.add(key)
-
-        rows.append({
-            "Business Name": name,
-            "Phone Number": phone or "Not available",
-            "Phone Status": "Available" if phone else "Not available",
-            "Annual Turnover": turnover,
-            "Location": location,
-            "Website": website or "Not available"
-        })
-
-    return rows
-
-city = st.text_input("Enter City", placeholder="Example: Vijayawada")
-category = st.selectbox("Business Category", list(CATEGORIES.keys()))
-radius = st.selectbox("Search Radius", [5, 10, 15], index=1)
+if "leads" not in st.session_state:
+    st.session_state.leads = []
 
 if st.button("Search Business Leads", type="primary"):
     if not city.strip():
-        st.warning("Please enter a city.")
+        st.error("Please enter a city or district.")
     else:
         try:
-            with st.spinner("Searching business information..."):
-                location = find_city(city.strip())
+            with st.spinner("Searching businesses..."):
+                geo = requests.get(
+                    "https://nominatim.openstreetmap.org/search",
+                    params={"q": city + ", India", "format": "json", "limit": 1},
+                    headers={"User-Agent": "BusinessLeadGenerator/1.0"},
+                    timeout=30
+                )
+                geo.raise_for_status()
+                places = geo.json()
 
-                if not location:
-                    st.error("City not found. Please check the spelling.")
+                if not places:
+                    st.error("Location not found. Try another city name.")
                 else:
-                    lat, lon = location
-                    elements = get_businesses(
-                        lat, lon, category, radius
+                    lat = float(places[0]["lat"])
+                    lon = float(places[0]["lon"])
+                    distance = radius * 1000
+
+                    filters = ""
+                    if category != "All Businesses":
+                        key, value = categories[category]
+                        if value:
+                            filters = f'["{key}"="{value}"]'
+                        else:
+                            filters = f'["{key}"]'
+
+                    query = f"""
+                    [out:json][timeout:120];
+                    (
+                      node(around:{distance},{lat},{lon})["name"]{filters};
+                      way(around:{distance},{lat},{lon})["name"]{filters};
+                      relation(around:{distance},{lat},{lon})["name"]{filters};
+                    );
+                    out center tags;
+                    """
+
+                    response = requests.post(
+                        "https://overpass-api.de/api/interpreter",
+                        data={"data": query},
+                        headers={"User-Agent": "BusinessLeadGenerator/1.0"},
+                        timeout=150
                     )
-                    rows = make_rows(elements)
+                    response.raise_for_status()
+                    elements = response.json().get("elements", [])
 
-                    if rows:
-                        df = pd.DataFrame(rows)
-                        st.session_state["leads"] = df
-                        st.success(f"Found {len(df)} businesses.")
-                    else:
-                        st.session_state["leads"] = pd.DataFrame()
-                        st.warning("No matching businesses found.")
+                    new_leads = []
+                    for item in elements:
+                        tags = item.get("tags", {})
+                        name = tags.get("name", "").strip()
+                        if not name:
+                            continue
 
-        except requests.exceptions.RequestException as e:
-            st.error("Search service is temporarily unavailable. Please try later.")
+                        phone = (
+                            tags.get("phone") or
+                            tags.get("contact:phone") or
+                            tags.get("mobile") or
+                            tags.get("contact:mobile") or
+                            "Not Available"
+                        )
+
+                        website = (
+                            tags.get("website") or
+                            tags.get("contact:website") or
+                            "Not Available"
+                        )
+
+                        address = ", ".join(filter(None, [
+                            tags.get("addr:housenumber"),
+                            tags.get("addr:street"),
+                            tags.get("addr:suburb"),
+                            tags.get("addr:city"),
+                            tags.get("addr:district"),
+                            tags.get("addr:state")
+                        ]))
+
+                        turnover = (
+                            tags.get("annual_turnover") or
+                            tags.get("turnover") or
+                            "Not Publicly Available"
+                        )
+
+                        new_leads.append({
+                            "Business Name": name,
+                            "Phone Number": phone,
+                            "Turnover": turnover,
+                            "Address": address or city,
+                            "Website": website,
+                            "Category": category,
+                            "Data Source": "OpenStreetMap"
+                        })
+
+                    existing = {
+                        (x["Business Name"].lower(), x["Address"].lower())
+                        for x in st.session_state.leads
+                    }
+
+                    for lead in new_leads:
+                        key = (
+                            lead["Business Name"].lower(),
+                            lead["Address"].lower()
+                        )
+                        if key not in existing:
+                            st.session_state.leads.append(lead)
+                            existing.add(key)
+
+                    st.success(
+                        f"Found {len(new_leads)} businesses. "
+                        "Duplicate entries were excluded."
+                    )
+
         except Exception as e:
-            st.error(f"Something went wrong: {e}")
+            st.error(f"Search failed: {e}")
+            st.info("Please try again later. Public map services have usage limits.")
 
-if "leads" in st.session_state and not st.session_state["leads"].empty:
-    df = st.session_state["leads"]
-    st.subheader("Business Leads")
+if st.session_state.leads:
+    df = pd.DataFrame(st.session_state.leads)
+
+    st.subheader("Collected Business Leads")
+    st.write(f"Total Leads: {len(df)}")
+
     st.dataframe(df, use_container_width=True)
 
-    output = io.BytesIO()
+    output = BytesIO()
     with pd.ExcelWriter(output, engine="openpyxl") as writer:
         df.to_excel(writer, index=False, sheet_name="Business Leads")
 
     st.download_button(
-        "Download Excel File",
+        "Download Leads in Excel",
         data=output.getvalue(),
         file_name="Business_Leads.xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     )
 
-st.divider()
-st.caption("Data © OpenStreetMap contributors | Publicly listed information only")
+    if st.button("Clear All Leads"):
+        st.session_state.leads = []
+        st.rerun()
+
+st.caption("Data availability depends on public OpenStreetMap records. "
+           "Missing phone numbers and turnover are not invented.")
