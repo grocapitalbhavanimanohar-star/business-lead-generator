@@ -1,141 +1,175 @@
 import streamlit as st
 import requests
 import pandas as pd
-from io import BytesIO
+import io
 
-st.set_page_config(page_title="Business Loan Lead Generator", page_icon="📊", layout="wide")
+st.set_page_config(page_title="Business Lead Generator", page_icon="📊", layout="wide")
 
-st.title("📊 Business Loan Lead Generator")
-st.caption("Personal-use trial • Public business listings • Export to Excel")
+st.title("📊 Business Lead Generator")
+st.caption("Find publicly listed business information")
 
-st.warning(
-    "This tool finds publicly listed business information. Google Places does not provide "
-    "reliable annual turnover figures. Turnover must be verified separately; do not treat "
-    "an estimated or selected turnover range as confirmed."
-)
-
-with st.sidebar:
-    st.header("Search settings")
-    api_key = st.text_input("Google Maps Platform API key", type="password",
-                            help="Paste your own API key. Do not share it with anyone.")
-    st.caption("API usage may incur charges. Set billing limits and API restrictions in Google Cloud.")
-    fetch_phones = st.checkbox(
-        "Fetch publicly listed phone numbers",
-        value=False,
-        help="Phone-number lookups may use a higher-priced Google Places data field."
-    )
-
-col1, col2 = st.columns(2)
-with col1:
-    location = st.text_input("Location", placeholder="e.g. Vijayawada, Andhra Pradesh")
-    category = st.selectbox(
-        "Business category",
-        ["All businesses", "Manufacturing", "Wholesale and trading", "Retail shops",
-         "Transport and logistics", "Hotels and restaurants", "Construction",
-         "Automobile businesses", "Other businesses"]
-    )
-with col2:
-    turnover_range = st.selectbox(
-        "Target annual turnover (screening preference)",
-        ["Any / not specified", "₹10 lakh – ₹50 lakh", "₹50 lakh – ₹5 crore",
-         "₹5 crore – ₹25 crore", "Above ₹25 crore"]
-    )
-    max_results = st.slider("Maximum results to request", 5, 20, 10)
-
-category_terms = {
-    "All businesses": "businesses",
-    "Manufacturing": "manufacturers",
-    "Wholesale and trading": "wholesale and trading companies",
-    "Retail shops": "retail shops",
-    "Transport and logistics": "transport and logistics companies",
-    "Hotels and restaurants": "hotels and restaurants",
-    "Construction": "construction companies",
-    "Automobile businesses": "automobile businesses",
-    "Other businesses": "businesses"
+HEADERS = {
+    "User-Agent": "OfficeBusinessLeadGenerator/1.0 (business research app)"
 }
 
-def get_places(api_key, query, limit, include_phone):
-    url = "https://places.googleapis.com/v1/places:searchText"
-    headers = {
-        "Content-Type": "application/json",
-        "X-Goog-Api-Key": api_key,
-        "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.types"
-    }
-    if include_phone:
-        # Phone details are fetched separately because they may be billed at a higher tier.
-        pass
-    response = requests.post(
-        url, headers=headers,
-        json={"textQuery": query, "pageSize": min(limit, 20), "languageCode": "en"}
-        , timeout=30
+CATEGORIES = {
+    "All Business Types": [
+        'nwr["name"]["shop"]',
+        'nwr["name"]["office"]',
+        'nwr["name"]["craft"]',
+        'nwr["name"]["industrial"]',
+        'nwr["name"]["wholesale"]',
+        'nwr["name"]["amenity"~"bank|hospital|clinic|pharmacy|restaurant"]',
+        'nwr["name"]["tourism"~"hotel|guest_house"]'
+    ],
+    "Retail Shops": ['nwr["name"]["shop"]'],
+    "Manufacturers": [
+        'nwr["name"]["industrial"]',
+        'nwr["name"]["craft"]',
+        'nwr["name"]["man_made"="works"]'
+    ],
+    "Wholesalers": ['nwr["name"]["wholesale"]'],
+    "Hospitals": ['nwr["name"]["amenity"="hospital"]'],
+    "Banks": ['nwr["name"]["amenity"="bank"]'],
+    "Pharmacies": ['nwr["name"]["amenity"="pharmacy"]'],
+    "Hotels": ['nwr["name"]["tourism"="hotel"]'],
+    "Restaurants": ['nwr["name"]["amenity"="restaurant"]'],
+    "Offices": ['nwr["name"]["office"]']
+}
+
+@st.cache_data(ttl=21600)
+def find_city(city):
+    url = "https://nominatim.openstreetmap.org/search"
+    response = requests.get(
+        url,
+        params={"q": city, "format": "jsonv2", "limit": 1},
+        headers=HEADERS,
+        timeout=20
     )
-    if response.status_code != 200:
-        raise RuntimeError(f"Google Places API error {response.status_code}: {response.text[:500]}")
-    places = response.json().get("places", [])
+    response.raise_for_status()
+    data = response.json()
+    if not data:
+        return None
+    return float(data[0]["lat"]), float(data[0]["lon"])
+
+@st.cache_data(ttl=3600)
+def get_businesses(lat, lon, category, radius):
+    selectors = CATEGORIES[category]
+    query = (
+        '[out:json][timeout:45];('
+        + "".join(
+            f'{s}(around:{radius * 1000},{lat},{lon});'
+            for s in selectors
+        )
+        + ');out center tags 100;'
+    )
+
+    response = requests.post(
+        "https://overpass.private.coffee/api/interpreter",
+        data={"data": query},
+        headers=HEADERS,
+        timeout=60
+    )
+    response.raise_for_status()
+    return response.json().get("elements", [])
+
+def make_rows(elements):
     rows = []
-    for place in places[:limit]:
-        name = place.get("displayName", {}).get("text", "")
-        row = {
-            "Company name": name,
-            "Phone number": "Not fetched",
-            "Business address": place.get("formattedAddress", ""),
-            "Business category": ", ".join(place.get("types", [])[:4]),
-            "Website": "",
-            "Annual turnover": "Not publicly verified",
-            "Turnover screening preference": turnover_range,
-            "Source": "Google Places",
-            "Place ID": place.get("id", "")
-        }
-        if include_phone and place.get("id"):
-            detail_url = f"https://places.googleapis.com/v1/{place['id']}"
-            detail_headers = {
-                "X-Goog-Api-Key": api_key,
-                "X-Goog-FieldMask": "nationalPhoneNumber,internationalPhoneNumber,websiteUri"
-            }
-            detail = requests.get(detail_url, headers=detail_headers, timeout=30)
-            if detail.status_code == 200:
-                d = detail.json()
-                row["Phone number"] = d.get("nationalPhoneNumber") or d.get("internationalPhoneNumber") or "Not listed"
-                row["Website"] = d.get("websiteUri", "")
-            else:
-                row["Phone number"] = "Lookup unavailable"
-        rows.append(row)
+    seen = set()
+
+    for item in elements:
+        tags = item.get("tags", {})
+        name = tags.get("name", "")
+        if not name:
+            continue
+
+        address_parts = [
+            tags.get("addr:housenumber", ""),
+            tags.get("addr:street", ""),
+            tags.get("addr:suburb", ""),
+            tags.get("addr:city", ""),
+            tags.get("addr:postcode", "")
+        ]
+        address = ", ".join(x for x in address_parts if x)
+
+        phone = (
+            tags.get("phone")
+            or tags.get("contact:phone")
+            or tags.get("mobile")
+            or ""
+        )
+
+        website = (
+            tags.get("website")
+            or tags.get("contact:website")
+            or ""
+        )
+
+        key = (name.lower(), address.lower())
+        if key in seen:
+            continue
+        seen.add(key)
+
+        rows.append({
+            "Business Name": name,
+            "Phone Number": phone,
+            "Address": address,
+            "Website": website,
+            "Latitude": item.get("lat", item.get("center", {}).get("lat", "")),
+            "Longitude": item.get("lon", item.get("center", {}).get("lon", ""))
+        })
+
     return rows
 
-if st.button("🔎 Generate business leads", type="primary", use_container_width=True):
-    if not location.strip():
-        st.error("Please enter a location.")
-    elif not api_key.strip():
-        st.error("Please enter your Google Maps Platform API key in the sidebar.")
-    else:
-        search_query = f"{category_terms[category]} in {location.strip()}"
-        with st.spinner("Searching public business listings..."):
-            try:
-                st.session_state["leads"] = get_places(api_key.strip(), search_query, max_results, fetch_phones)
-                st.session_state["search_location"] = location.strip()
-            except Exception as e:
-                st.error(str(e))
-                st.info("Check that Places API (New) is enabled and your API key is valid.")
+city = st.text_input("Enter City", placeholder="Example: Vijayawada")
+category = st.selectbox("Business Category", list(CATEGORIES.keys()))
+radius = st.selectbox("Search Radius", [5, 10, 15], index=1)
 
-if "leads" in st.session_state and st.session_state["leads"]:
-    df = pd.DataFrame(st.session_state["leads"]).drop_duplicates(
-        subset=["Place ID"], keep="first"
-    )
-    st.subheader(f"Search results — {len(df)} businesses")
-    st.dataframe(df.drop(columns=["Place ID"]), use_container_width=True, hide_index=True)
-    output = BytesIO()
+if st.button("Search Business Leads", type="primary"):
+    if not city.strip():
+        st.warning("Please enter a city.")
+    else:
+        try:
+            with st.spinner("Searching business information..."):
+                location = find_city(city.strip())
+
+                if not location:
+                    st.error("City not found. Please check the spelling.")
+                else:
+                    lat, lon = location
+                    elements = get_businesses(
+                        lat, lon, category, radius
+                    )
+                    rows = make_rows(elements)
+
+                    if rows:
+                        df = pd.DataFrame(rows)
+                        st.session_state["leads"] = df
+                        st.success(f"Found {len(df)} businesses.")
+                    else:
+                        st.session_state["leads"] = pd.DataFrame()
+                        st.warning("No matching businesses found.")
+
+        except requests.exceptions.RequestException as e:
+            st.error("Search service is temporarily unavailable. Please try later.")
+        except Exception as e:
+            st.error(f"Something went wrong: {e}")
+
+if "leads" in st.session_state and not st.session_state["leads"].empty:
+    df = st.session_state["leads"]
+    st.subheader("Business Leads")
+    st.dataframe(df, use_container_width=True)
+
+    output = io.BytesIO()
     with pd.ExcelWriter(output, engine="openpyxl") as writer:
-        df.drop(columns=["Place ID"]).to_excel(writer, index=False, sheet_name="Business Leads")
+        df.to_excel(writer, index=False, sheet_name="Business Leads")
+
     st.download_button(
-        "⬇️ Download Excel",
+        "Download Excel File",
         data=output.getvalue(),
-        file_name="business_loan_leads.xlsx",
-        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        use_container_width=True
+        file_name="Business_Leads.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     )
-    st.caption("Confirm each business and its contact details before calling. Public listings may be incomplete or outdated.")
-elif "leads" in st.session_state:
-    st.info("No matching listings were returned. Try a nearby location or broader category.")
 
 st.divider()
-st.caption("This is a lead-discovery aid, not a credit bureau or verified turnover database. Use contact details lawfully and respect opt-outs.")
+st.caption("Data © OpenStreetMap contributors | Publicly listed information only")
