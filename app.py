@@ -65,7 +65,7 @@ def get_businesses(lat, lon, category, radius):
     )
 
     response = requests.post(
-        "https://overpass.private.coffee/api/interpreter",
+        "https://overpass-api.de/interpreter",
         data={"data": query},
         headers=HEADERS,
         timeout=60
