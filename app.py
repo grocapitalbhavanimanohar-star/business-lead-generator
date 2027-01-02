@@ -7,10 +7,18 @@ from io import BytesIO
 from bs4 import BeautifulSoup
 from urllib.parse import urljoin, urlparse
 
+# PAGE SETTINGS - MUST COME FIRST
+
 st.set_page_config(
+    page_title="GRO CAPITAL | Business Leads",
+    page_icon="💼",
+    layout="wide"
+)
+
+# PREMIUM WEBSITE DESIGN
+
 st.markdown("""
 <style>
-
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap');
 
 html, body, [class*="css"] {
@@ -20,9 +28,9 @@ html, body, [class*="css"] {
 .stApp {
     background: linear-gradient(
         135deg,
-        #edf4ff 0%,
-        #f7fbff 50%,
-        #e5f7f5 100%
+        #edf4ff,
+        #f7fbff,
+        #e5f7f5
     );
 }
 
@@ -41,46 +49,28 @@ h2, h3 {
     font-weight: 700 !important;
 }
 
-/* Input boxes */
 div[data-baseweb="input"] {
-    background-color: #e7f0ff !important;
+    background: #e7f0ff !important;
     border: 1.5px solid #91b6e9 !important;
     border-radius: 12px !important;
 }
 
 div[data-baseweb="select"] > div {
-    background-color: #e1f5f0 !important;
+    background: #e1f5f0 !important;
     border: 1.5px solid #83c8b5 !important;
     border-radius: 12px !important;
 }
 
-/* Text input */
-input {
-    color: #12365a !important;
-    font-weight: 500 !important;
-}
-
-/* Buttons */
 .stButton > button {
     background: linear-gradient(
-        100deg,
-        #174b80,
-        #087e83
+        100deg, #174b80, #087e83
     ) !important;
     color: white !important;
-    border: none !important;
     border-radius: 12px !important;
     font-weight: 700 !important;
-    min-height: 45px;
-    transition: 0.2s;
+    min-height: 48px;
 }
 
-.stButton > button:hover {
-    background: #102e50 !important;
-    border: 1px solid #55c8c0 !important;
-}
-
-/* Download button */
 .stDownloadButton > button {
     background: #13846e !important;
     color: white !important;
@@ -88,48 +78,53 @@ input {
     font-weight: 700 !important;
 }
 
-/* Metrics */
 div[data-testid="stMetric"] {
-    background: #ffffff;
+    background: white;
     border: 1px solid #c9dfef;
     border-radius: 14px;
     padding: 18px;
-    box-shadow: 0 3px 12px #183c5b12;
 }
 
-/* Results table */
-div[data-testid="stDataFrame"] {
-    border: 1px solid #c4d8ed;
-    border-radius: 12px;
-    overflow: hidden;
-}
-
-/* Labels */
 label {
     color: #17466b !important;
     font-weight: 600 !important;
 }
 
-/* Sidebar */
 section[data-testid="stSidebar"] {
     background: #10243e;
 }
 
 section[data-testid="stSidebar"] * {
-    color: white;
+    color: white !important;
 }
-
 </style>
 """, unsafe_allow_html=True)
-)
 
-st.title("Business Loan Lead Generator")
-st.caption("Business search with publicly available contact details")
-st.image(
-    "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=1400",
-    caption="Discover business opportunities across India",
-    use_container_width=True
-)
+# GRO CAPITAL BANNER
+
+st.markdown("""
+<div style="
+background:linear-gradient(120deg,#102A43,#087F68);
+padding:35px;
+border-radius:15px;
+text-align:center;
+border-bottom:4px solid #C9A75C;
+">
+<h1 style="color:white !important;">
+GRO CAPITAL
+</h1>
+<h3 style="color:#D8B96C !important;">
+Business Loan Lead Generator
+</h3>
+<p style="color:white;">
+Discover Businesses | Connect with Decision Makers
+</p>
+</div>
+""", unsafe_allow_html=True)
+
+st.divider()
+
+
 
 HEADERS = {
     "User-Agent": "BusinessLeadResearch/1.0"
