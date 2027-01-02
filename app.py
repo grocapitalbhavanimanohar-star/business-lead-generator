@@ -96,25 +96,7 @@ section[data-testid="stSidebar"] {
 section[data-testid="stSidebar"] * {
     color: white !important;
 }
-/* Reduce City and Category box width */
-div[data-testid="stTextInput"] {
-    width: 450px !important;
-    max-width: 100% !important;
-}
 
-div[data-testid="stSelectbox"] {
-    width: 450px !important;
-    max-width: 100% !important;
-}
-
-/* Reduce box height */
-div[data-testid="stTextInput"] input {
-    height: 38px !important;
-}
-
-div[data-testid="stSelectbox"] [data-baseweb="select"] {
-    min-height: 38px !important;
-}
 </style>
 """, unsafe_allow_html=True)
 
@@ -124,26 +106,26 @@ st.markdown("""
 <style>
 .gro-banner h1 {
     color: #FFFFFF !important;
-    font-size: 32px !important;
+    font-size: 24px !important;
     font-weight: 800 !important;
     letter-spacing: 3px;
 }
 
 .gro-banner h3 {
     color: #FFD778 !important;
-    font-size: 20px !important;
+    font-size: 25px !important;
     font-weight: 700 !important;
 }
 
 .gro-banner p {
     color: #FFFFFF !important;
-    font-size: 13px !important;
+    font-size: 11px !important;
 }
 </style>
 
 <div class="gro-banner" style="
 background:linear-gradient(120deg,#102A43,#087F68);
-padding:18px 12px;
+padding:8px 6px;
 border-radius:16px;
 text-align:center;
 border-bottom:5px solid #C9A75C;
