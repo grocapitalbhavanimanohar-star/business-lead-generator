@@ -103,27 +103,40 @@ section[data-testid="stSidebar"] * {
 # GRO CAPITAL BANNER
 
 st.markdown("""
-<div style="
+<style>
+.gro-banner h1 {
+    color: #FFFFFF !important;
+    font-size: 46px !important;
+    font-weight: 800 !important;
+    letter-spacing: 3px;
+}
+
+.gro-banner h3 {
+    color: #FFD778 !important;
+    font-size: 27px !important;
+    font-weight: 700 !important;
+}
+
+.gro-banner p {
+    color: #FFFFFF !important;
+    font-size: 17px !important;
+}
+</style>
+
+<div class="gro-banner" style="
 background:linear-gradient(120deg,#102A43,#087F68);
-padding:35px;
-border-radius:15px;
+padding:40px 20px;
+border-radius:16px;
 text-align:center;
-border-bottom:4px solid #C9A75C;
+border-bottom:5px solid #C9A75C;
 ">
-<h1 style="color:white !important;">
-GRO CAPITAL
-</h1>
-<h3 style="color:#D8B96C !important;">
-Business Loan Lead Generator
-</h3>
-<p style="color:white;">
-Discover Businesses | Connect with Decision Makers
-</p>
+<h1>GRO CAPITAL</h1>
+<h3>Business Loan Lead Generator</h3>
+<p>Discover Businesses | Connect with Decision Makers</p>
 </div>
 """, unsafe_allow_html=True)
 
 st.divider()
-
 
 
 HEADERS = {
