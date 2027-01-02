@@ -2,250 +2,231 @@ import streamlit as st
 import requests
 import pandas as pd
 import re
+import io
 import time
-from io import BytesIO
 from bs4 import BeautifulSoup
 from urllib.parse import urljoin, urlparse
 
 st.set_page_config(
-    page_title="Business Loan Lead Generator",
+    page_title="Business Lead Generator",
+    page_icon="📊",
     layout="wide"
 )
 
-st.title("Business Loan Lead Generator")
-st.caption("Business search with publicly available contact details")
+st.title("📊 Business Loan Lead Generator")
+st.write("Find business leads and publicly available contact details.")
 
 HEADERS = {
-    "User-Agent": "BusinessLeadResearch/1.0"
+    "User-Agent": "BusinessLeadGenerator/2.0 contact research"
 }
 
-# Find Indian business phone numbers
-def find_phones(text):
-    pattern = r'(?<!\d)(?:\+91[\s.-]*)?([6-9]\d{9})(?!\d)'
-    numbers = set(re.findall(pattern, text))
-    return sorted(numbers)
+OVERPASS = "https://overpass-api.de/api/interpreter"
+
+CATEGORIES = {
+    "All Businesses": "",
+    "Shops": '["shop"]',
+    "Manufacturers": '["industrial"]',
+    "Wholesale": '["shop"="wholesale"]',
+    "Restaurants": '["amenity"="restaurant"]',
+    "Hotels": '["tourism"="hotel"]',
+    "Offices": '["office"]',
+    "Hospitals": '["amenity"="hospital"]',
+    "Banks": '["amenity"="bank"]'
+}
 
 
-# Find publicly identified business contact persons
-def find_person(text):
-    roles = [
-        "managing director",
-        "contact person",
-        "business owner",
-        "proprietor",
-        "founder",
-        "director",
-        "owner"
-    ]
+def get_mobile(text):
+    if not text:
+        return ""
 
-    for role in roles:
-        pattern = (
-            r'\b' + re.escape(role) +
-            r'\s*[:\-]\s*'
-            r'([A-Z][a-zA-Z.\'-]+'
-            r'(?:\s+[A-Z][a-zA-Z.\'-]+){0,3})'
-        )
+    matches = re.findall(
+        r'(?<!\d)(?:\+91[\s-]?)?[6-9]\d{9}(?!\d)',
+        text
+    )
 
-        match = re.search(pattern, text, re.IGNORECASE)
-
-        if match:
-            name = match.group(1).strip()
-            if name.lower() not in [
-                "not available", "not found", "contact us"
-            ]:
-                return name
-
-    return "Not Found"
+    return matches[0] if matches else ""
 
 
-# Check official business website
-def check_website(website):
+def get_owner(text):
+    if not text:
+        return ""
+
+    pattern = (
+        r'(?:Owner|Proprietor|Managing Director|'
+        r'Director|Contact Person)\s*[:\-]\s*'
+        r'([A-Z][A-Za-z .]{2,60})'
+    )
+
+    match = re.search(pattern, text, re.I)
+
+    if match:
+        return match.group(1).strip()
+
+    return ""
+
+
+def website_details(website):
+
+    details = {
+        "mobile": "",
+        "office": "",
+        "owner": ""
+    }
 
     if not website:
-        return [], "Not Found"
+        return details
 
-    if not website.startswith(("http://", "https://")):
+    if not website.startswith("http"):
         website = "https://" + website
 
     try:
-        domain = urlparse(website).hostname
-
-        if not domain:
-            return [], "Not Found"
-
-        pages = [website]
-        all_text = ""
-
         response = requests.get(
             website,
             headers=HEADERS,
             timeout=12
         )
-        response.raise_for_status()
 
-        soup = BeautifulSoup(response.text, "html.parser")
+        soup = BeautifulSoup(
+            response.text,
+            "html.parser"
+        )
 
-        all_text += soup.get_text(" ", strip=True)
+        text = soup.get_text(" ", strip=True)
+
+        details["mobile"] = get_mobile(text)
+        details["owner"] = get_owner(text)
+
+        # Check publicly displayed telephone links
+        for link in soup.find_all("a", href=True):
+
+            href = link["href"]
+
+            if href.lower().startswith("tel:"):
+
+                number = href.replace("tel:", "").strip()
+
+                mobile = get_mobile(number)
+
+                if mobile and not details["mobile"]:
+                    details["mobile"] = mobile
+
+                elif not details["office"]:
+                    details["office"] = number
+
+        # Check contact and about pages
+        pages = []
 
         for link in soup.find_all("a", href=True):
 
-            label = (
-                link.get_text(" ", strip=True) + " " +
-                link["href"]
-            ).lower()
+            href = link["href"].lower()
 
-            if any(word in label for word in [
-                "contact", "about", "team", "management"
+            if any(word in href for word in [
+                "contact", "about", "management"
             ]):
 
-                next_url = urljoin(website, link["href"])
+                pages.append(
+                    urljoin(website, link["href"])
+                )
 
-                if urlparse(next_url).hostname == domain:
-                    if next_url not in pages:
-                        pages.append(next_url)
+        domain = urlparse(website).netloc
 
-        for page in pages[1:4]:
+        for page_url in pages[:3]:
 
             try:
-                result = requests.get(
-                    page,
+                if urlparse(page_url).netloc != domain:
+                    continue
+
+                page = requests.get(
+                    page_url,
                     headers=HEADERS,
-                    timeout=10
+                    timeout=8
                 )
-                result.raise_for_status()
 
                 page_soup = BeautifulSoup(
-                    result.text, "html.parser"
+                    page.text,
+                    "html.parser"
                 )
 
-                all_text += "\n" + page_soup.get_text(
-                    " ", strip=True
+                page_text = page_soup.get_text(
+                    " ",
+                    strip=True
                 )
 
-                time.sleep(0.5)
+                if not details["mobile"]:
+                    details["mobile"] = get_mobile(page_text)
+
+                if not details["owner"]:
+                    details["owner"] = get_owner(page_text)
+
+                if details["mobile"] and details["owner"]:
+                    break
 
             except requests.RequestException:
                 continue
 
-        phones = find_phones(all_text)
-        person = find_person(all_text)
-
-        return phones, person
+        return details
 
     except requests.RequestException:
-        return [], "Not Found"
+        return details
 
 
-# Location search
-def get_location(city):
+def find_city(city):
+
+    url = "https://nominatim.openstreetmap.org/search"
 
     response = requests.get(
-        "https://nominatim.openstreetmap.org/search",
+        url,
         params={
-            "q": city + ", India",
+            "q": city,
             "format": "json",
             "limit": 1
         },
         headers=HEADERS,
-        timeout=25
+        timeout=15
     )
 
     response.raise_for_status()
 
-    results = response.json()
+    data = response.json()
 
-    if not results:
+    if not data:
         return None
 
     return (
-        float(results[0]["lat"]),
-        float(results[0]["lon"])
+        float(data[0]["lat"]),
+        float(data[0]["lon"])
     )
 
 
-# Address formatting
-def get_address(tags, city):
+def search_businesses(city, category):
 
-    fields = [
-        "addr:housenumber",
-        "addr:street",
-        "addr:suburb",
-        "addr:city",
-        "addr:district",
-        "addr:state"
-    ]
-
-    address = [
-        tags[key] for key in fields if tags.get(key)
-    ]
-
-    return ", ".join(address) if address else city
-
-
-# Business categories
-CATEGORY_FILTERS = {
-    "Manufacturing": [
-        '["craft"]',
-        '["industrial"]'
-    ],
-    "Wholesale": [
-        '["shop"="wholesale"]'
-    ],
-    "Retail": [
-        '["shop"]'
-    ],
-    "Hotels": [
-        '["tourism"="hotel"]'
-    ],
-    "Restaurants": [
-        '["amenity"="restaurant"]'
-    ],
-    "Offices": [
-        '["office"]'
-    ],
-    "Industrial": [
-        '["landuse"="industrial"]'
-    ]
-}
-
-
-# Search businesses
-def search_businesses(city, category, radius):
-
-    location = get_location(city)
+    location = find_city(city)
 
     if not location:
         return []
 
     lat, lon = location
-    distance = radius * 1000
 
-    filters = CATEGORY_FILTERS.get(
-        category, ['']
-    )
+    category_filter = CATEGORIES[category]
 
-    selectors = []
+    if category_filter:
+        condition = category_filter + '["name"]'
+    else:
+        condition = '["name"]'
 
-    for element in ["node", "way", "relation"]:
-
-        for item_filter in filters:
-
-            selectors.append(
-                f'{element}(around:{distance},'
-                f'{lat},{lon})["name"]{item_filter};'
-            )
-
-    query = (
-        "[out:json][timeout:120];"
-        "(" + "".join(selectors) + ");"
-        "out center tags;"
-    )
+    query = f"""
+    [out:json][timeout:90];
+    (
+      nwr{condition}(around:15000,{lat},{lon});
+    );
+    out center tags;
+    """
 
     response = requests.post(
-        "https://overpass-api.de/api/interpreter",
+        OVERPASS,
         data={"data": query},
         headers=HEADERS,
-        timeout=150
+        timeout=120
     )
 
     response.raise_for_status()
@@ -253,238 +234,199 @@ def search_businesses(city, category, radius):
     return response.json().get("elements", [])
 
 
-# Session storage
-if "leads" not in st.session_state:
-    st.session_state.leads = []
+def prepare_leads(elements):
+
+    leads = []
+    seen = set()
+
+    for item in elements:
+
+        tags = item.get("tags", {})
+
+        name = tags.get("name", "").strip()
+
+        if not name:
+            continue
+
+        address = ", ".join(filter(None, [
+            tags.get("addr:housenumber", ""),
+            tags.get("addr:street", ""),
+            tags.get("addr:suburb", ""),
+            tags.get("addr:city", ""),
+            tags.get("addr:state", "")
+        ]))
+
+        website = (
+            tags.get("website", "")
+            or tags.get("contact:website", "")
+        )
+
+        osm_phone = (
+            tags.get("phone", "")
+            or tags.get("contact:phone", "")
+        )
+
+        mobile = get_mobile(osm_phone)
+
+        office = ""
+
+        if osm_phone and not mobile:
+            office = osm_phone
+
+        owner = ""
+
+        if website:
+
+            details = website_details(website)
+
+            if not mobile:
+                mobile = details["mobile"]
+
+            if not office:
+                office = details["office"]
+
+            owner = details["owner"]
+
+        key = (name.lower(), address.lower())
+
+        if key in seen:
+            continue
+
+        seen.add(key)
+
+        business_type = (
+            tags.get("shop")
+            or tags.get("industrial")
+            or tags.get("office")
+            or tags.get("amenity")
+            or tags.get("tourism")
+            or "Other"
+        )
+
+        sources = []
+
+        if osm_phone:
+            sources.append("OpenStreetMap")
+
+        if website:
+            sources.append("Official website checked")
+
+        if not sources:
+            sources.append("No public number found")
+
+        leads.append({
+
+            "Business Name": name,
+
+            "Owner / Contact Person Name":
+                owner or "Not publicly listed",
+
+            "Direct Business Mobile Number":
+                mobile or "Not publicly listed",
+
+            "Office Contact Number":
+                office or "Not publicly listed",
+
+            "Business Address":
+                address or "Not available",
+
+            "Website":
+                website or "Not available",
+
+            "Number Source":
+                ", ".join(sources),
+
+            "Verification Status":
+                "Not independently verified",
+
+            "Annual Turnover":
+                "Not publicly available",
+
+            "Business Type":
+                business_type,
+
+            "Registration Type":
+                "Not confirmed"
+
+        })
+
+        time.sleep(0.2)
+
+    return leads
 
 
-# User inputs
-city = st.text_input(
-    "Enter City / District",
+st.sidebar.header("Search Business Leads")
+
+city = st.sidebar.text_input(
+    "City / District",
     placeholder="Example: Vijayawada"
 )
 
-category = st.selectbox(
+category = st.sidebar.selectbox(
     "Business Category",
-    [
-        "All Businesses",
-        "Manufacturing",
-        "Wholesale",
-        "Retail",
-        "Hotels",
-        "Restaurants",
-        "Offices",
-        "Industrial"
-    ]
+    list(CATEGORIES.keys())
 )
 
-radius = st.slider(
-    "Search Radius (KM)",
-    5, 200, 25
+st.sidebar.info(
+    "Search includes registered and unregistered businesses. "
+    "Registration status requires separate verification."
 )
 
-
-# Search button
-if st.button("Search Business Leads", type="primary"):
+if st.sidebar.button("🔍 Search Leads"):
 
     if not city.strip():
 
-        st.error("Please enter a city.")
+        st.warning("Please enter a city.")
 
     else:
 
         try:
 
-            with st.spinner("Searching businesses..."):
+            with st.spinner("Collecting business information..."):
 
                 elements = search_businesses(
-                    city, category, radius
+                    city,
+                    category
                 )
 
-            leads = []
-            seen = set()
+                leads = prepare_leads(elements)
 
-            for item in elements:
-
-                tags = item.get("tags", {})
-
-                name = tags.get("name", "").strip()
-
-                if not name:
-                    continue
-
-                address = get_address(tags, city)
-
-                unique_key = (
-                    name.lower(), address.lower()
-                )
-
-                if unique_key in seen:
-                    continue
-
-                seen.add(unique_key)
-
-                phone = (
-                    tags.get("phone")
-                    or tags.get("contact:phone")
-                    or tags.get("mobile")
-                    or tags.get("contact:mobile")
-                    or ""
-                )
-
-                website = (
-                    tags.get("website")
-                    or tags.get("contact:website")
-                    or ""
-                )
-
-                numbers = find_phones(phone)
-
-                business_category = next(
-                    (
-                        tags[key]
-                        for key in [
-                            "shop", "craft", "office",
-                            "amenity", "tourism",
-                            "landuse"
-                        ]
-                        if tags.get(key)
-                    ),
-                    "Business"
-                )
-
-                leads.append({
-                    "Business Name": name,
-                    "Contact Person / Owner": "Not Found",
-                    "Mobile Number": ", ".join(numbers),
-                    "Address": address,
-                    "Category": business_category,
-                    "Website": website,
-                    "Data Source": "OpenStreetMap"
-                })
-
-            st.info(
-                f"Found {len(leads)} business listings."
-            )
-
-            progress = st.progress(0)
-
-            # Check a maximum of 50 official websites
-            checked = 0
-
-            for index, lead in enumerate(leads):
-
-                if lead["Website"] and checked < 50:
-
-                    phones, person = check_website(
-                        lead["Website"]
-                    )
-
-                    existing = set(
-                        lead["Mobile Number"].split(", ")
-                    ) if lead["Mobile Number"] else set()
-
-                    combined = existing.union(phones)
-
-                    lead["Mobile Number"] = ", ".join(
-                        sorted(combined)
-                    )
-
-                    lead["Contact Person / Owner"] = person
-
-                    if phones or person != "Not Found":
-                        lead["Data Source"] += (
-                            " + Official Website"
-                        )
-
-                    checked += 1
-
-                progress.progress(
-                    (index + 1) / max(len(leads), 1)
-                )
-
-            # Remove duplicates and update existing records
-            existing = {
-                (
-                    row["Business Name"].lower(),
-                    row["Address"].lower()
-                ): row
-                for row in st.session_state.leads
-            }
-
-            added = 0
-
-            for lead in leads:
-
-                key = (
-                    lead["Business Name"].lower(),
-                    lead["Address"].lower()
-                )
-
-                if key not in existing:
-                    st.session_state.leads.append(lead)
-                    existing[key] = lead
-                    added += 1
-
-                else:
-                    old = existing[key]
-
-                    if (
-                        old["Contact Person / Owner"] == "Not Found"
-                        and lead["Contact Person / Owner"] != "Not Found"
-                    ):
-                        old["Contact Person / Owner"] = (
-                            lead["Contact Person / Owner"]
-                        )
-
-                    if not old["Mobile Number"] and lead["Mobile Number"]:
-                        old["Mobile Number"] = lead["Mobile Number"]
+                st.session_state["leads"] = leads
 
             st.success(
-                f"Search completed! Added {added} new businesses."
+                f"{len(leads)} business leads collected."
             )
 
         except Exception as error:
 
-            st.error(f"Search failed: {error}")
-
-            st.info(
-                "Please try again later. "
-                "Public data services have usage limits."
-            )
+            st.error("Unable to complete search.")
+            st.caption(str(error))
 
 
-# Display results
-if st.session_state.leads:
+if "leads" in st.session_state:
 
-    df = pd.DataFrame(st.session_state.leads)
-
-    st.subheader("Business Lead Results")
-
-    col1, col2, col3 = st.columns(3)
-
-    col1.metric("Total Businesses", len(df))
-
-    col2.metric(
-        "Available Phone Numbers",
-        (df["Mobile Number"].fillna("") != "").sum()
+    df = pd.DataFrame(
+        st.session_state["leads"]
     )
 
-    col3.metric(
-        "Contact Person Names",
-        (df["Contact Person / Owner"] != "Not Found").sum()
+    st.subheader("Business Lead Database")
+
+    st.metric(
+        "Total Business Leads",
+        len(df)
     )
 
     st.dataframe(
         df,
-        use_container_width=True
+        use_container_width=True,
+        hide_index=True
     )
 
-    # Excel download
-    output = BytesIO()
+    output = io.BytesIO()
 
     with pd.ExcelWriter(
-        output, engine="openpyxl"
+        output,
+        engine="openpyxl"
     ) as writer:
 
         df.to_excel(
@@ -494,22 +436,8 @@ if st.session_state.leads:
         )
 
     st.download_button(
-        "Download Business Leads Excel",
+        "📥 Download Excel File",
         data=output.getvalue(),
-        file_name="Business_Leads.xlsx",
+        file_name="Business_Loan_Leads.xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     )
-
-    if st.button("Clear All Leads"):
-
-        st.session_state.leads = []
-
-        st.rerun()
-
-
-st.caption(
-    "Contact names and phone numbers are included only "
-    "when publicly available and found. Missing information "
-    "is marked Not Found. Website checks are limited to "
-    "the business's own website."
-)
