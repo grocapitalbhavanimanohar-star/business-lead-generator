@@ -114,14 +114,14 @@ st.markdown("""
 
 .gro-banner h3 {
     color: #FFD778 !important;
-    font-size: 18px !important;
+    font-size: 22px !important;
     margin: 2px 0 !important;
     font-weight: 700 !important;
 }
 
 .gro-banner p {
     color: #FFFFFF !important;
-    font-size: 11px !important;
+    font-size: 18px !important;
 }
 </style>
 
