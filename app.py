@@ -128,6 +128,9 @@ st.markdown("""
 <div class="gro-banner" style="
 background:linear-gradient(120deg,#102A43,#087F68);
 padding:2px 6px;
+width: 80%;
+max-width: 900px;
+margin: 0 auto;
 border-radius:16px;
 text-align:center;
 border-bottom:5px solid #C9A75C;
