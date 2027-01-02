@@ -112,25 +112,25 @@ hr {
 # 3. COMPANY HEADER
 # ==========================================
 
-col1, col2 = st.columns([1, 4])
-
-with col1:
-    st.image(
-        "gro_capital_logo.jpg",
-        use_container_width=True
-    )
-
-with col2:
-    st.markdown("""
-    <h1 style="color:#102A43;">GRO CAPITAL</h1>
-    <h3 style="color:#167C70;">
-    Business Loan Lead Generator
-    </h3>
-    <p style="color:#526B7C;">
-    Discover businesses • Connect with decision makers
-    • Build lending opportunities
-    </p>
-    """, unsafe_allow_html=True)
+st.markdown("""
+<div style="
+background:linear-gradient(120deg,#102A43,#167C70);
+padding:30px;
+border-radius:15px;
+text-align:center;
+">
+<h1 style="color:#FFFFFF !important;">
+GRO CAPITAL
+</h1>
+<h3 style="color:#C9A75C !important;">
+Business Loan Lead Generator
+</h3>
+<p style="color:white;">
+Discover businesses • Connect with decision makers
+• Build lending opportunities
+</p>
+</div>
+""", unsafe_allow_html=True)
 
 st.divider()
 
