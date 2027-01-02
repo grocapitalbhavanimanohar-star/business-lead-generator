@@ -132,10 +132,9 @@ border-radius:16px;
 text-align:center;
 border-bottom:5px solid #C9A75C;
 ">
-<h1>GRO CAPITAL</h1>
-<p>Discover Businesses | Connect with Decision Makers</p>
-<p class="tagline">"Your Growth, Our Commitment"</p>
+<h1>GRO CAPITAL</h1><p>Discover Businesses | Connect with Decision Makers</p>
 <h3>Business Loan Lead Generator</h3>
+<p class="tagline">"Your Growth, Our Commitment"</p>
 </div>
 """, unsafe_allow_html=True)
 
