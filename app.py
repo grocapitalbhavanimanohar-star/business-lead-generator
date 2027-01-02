@@ -106,14 +106,16 @@ st.markdown("""
 <style>
 .gro-banner h1 {
     color: #FFFFFF !important;
-    font-size: 24px !important;
+    margin: 2px 0 !important;
+    font-size: 22px !important;
     font-weight: 800 !important;
     letter-spacing: 3px;
 }
 
 .gro-banner h3 {
     color: #FFD778 !important;
-    font-size: 25px !important;
+    font-size: 18px !important;
+    margin: 2px 0 !important;
     font-weight: 700 !important;
 }
 
@@ -125,7 +127,7 @@ st.markdown("""
 
 <div class="gro-banner" style="
 background:linear-gradient(120deg,#102A43,#087F68);
-padding:8px 6px;
+padding:2px 6px;
 border-radius:16px;
 text-align:center;
 border-bottom:5px solid #C9A75C;
