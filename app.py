@@ -205,7 +205,19 @@ CATEGORY_FILTERS = {
     ],
     "Industrial": [
         '["landuse"="industrial"]'
-    ]
+    ],
+    "Vehicle Loan Prospects": [
+        '["shop"="car"]',
+        '["shop"="truck"]',
+        '["shop"="motorcycle"]',
+        '["shop"="car_repair"]',
+        '["shop"="vehicle"]',
+        '["amenity"="car_rental"]',
+        '["amenity"="bus_station"]',
+        '["office"="logistics"]'
+    ],
+    "Private Limited Companies": [""],
+    "LLP Firms": [""]
 }
 
 
@@ -274,7 +286,10 @@ category = st.selectbox(
         "Hotels",
         "Restaurants",
         "Offices",
-        "Industrial"
+        "Industrial",
+        "Vehicle Loan Prospects",
+        "Private Limited Companies",
+        "LLP Firms"
     ]
 )
 
