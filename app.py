@@ -107,7 +107,7 @@ st.markdown("""
 .gro-banner h1 {
     color: #FFFFFF !important;
     margin: 2px 0 !important;
-    font-size: 22px !important;
+    font-size: 40px !important;
     font-weight: 800 !important;
     letter-spacing: 3px;
 }
