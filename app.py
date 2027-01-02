@@ -35,7 +35,7 @@ html, body, [class*="css"] {
 
 .block-container {
     padding-top: 2rem;
-    max-width: 1450px;
+    max-width: 1300px;
 }
 
 h1 {
