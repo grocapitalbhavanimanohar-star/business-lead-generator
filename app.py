@@ -90,13 +90,31 @@ label {
 }
 
 section[data-testid="stSidebar"] {
-    background: #10253e;
+    background: #10254e;
 }
 
 section[data-testid="stSidebar"] * {
     color: white !important;
 }
+/* Reduce City and Category box width */
+div[data-testid="stTextInput"] {
+    width: 450px !important;
+    max-width: 100% !important;
+}
 
+div[data-testid="stSelectbox"] {
+    width: 450px !important;
+    max-width: 100% !important;
+}
+
+/* Reduce box height */
+div[data-testid="stTextInput"] input {
+    height: 38px !important;
+}
+
+div[data-testid="stSelectbox"] [data-baseweb="select"] {
+    min-height: 38px !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
