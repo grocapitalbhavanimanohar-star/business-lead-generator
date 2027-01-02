@@ -96,18 +96,18 @@ section[data-testid="stSidebar"] {
 section[data-testid="stSidebar"] * {
     color: white !important;
 }
-/* Search Radius slider - Green color */
-.stSlider [data-baseweb="slider"] div[role="slider"] {
+/* Search Radius - Green Slider */
+[data-testid="stSlider"] [role="slider"] {
     background-color: #00C853 !important;
     border-color: #00C853 !important;
 }
 
-.stSlider [data-baseweb="slider"] div[data-testid="stSliderTrack"] {
+[data-testid="stSlider"] [data-baseweb="slider"] > div > div {
     background-color: #00C853 !important;
 }
 
-.stSlider [data-baseweb="slider"] div[data-testid="stSliderProgress"] {
-    background-color: #00C853 !important;
+[data-testid="stSlider"] [data-baseweb="slider"] {
+    accent-color: #00C853 !important;
 }
 </style>
 """, unsafe_allow_html=True)
