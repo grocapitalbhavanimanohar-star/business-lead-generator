@@ -886,4 +886,95 @@ if st.button(
 # 15. RESULTS DASHBOARD
 # ==========================================
 
-if
+if st.session_state.leads:
+
+    df = pd.DataFrame(
+        st.session_state.leads
+    )
+
+    st.divider()
+
+    st.subheader("GRO CAPITAL Business Lead Database")
+
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric(
+        "Total Businesses",
+        len(df)
+    )
+
+    col2.metric(
+        "Mobile Numbers",
+        (
+            df["Direct Business Mobile Number"]
+            .fillna("").ne("").sum()
+        )
+    )
+
+    col3.metric(
+        "Contact Persons",
+        (
+            df["Owner / Contact Person Name"]
+            .ne("Not Found").sum()
+        )
+    )
+
+    st.dataframe(
+        df,
+        use_container_width=True,
+        hide_index=True
+    )
+
+# ======================================
+    # 16. EXCEL DOWNLOAD
+    # ======================================
+
+    output = BytesIO()
+
+    with pd.ExcelWriter(
+        output,
+        engine="openpyxl"
+    ) as writer:
+
+        df.to_excel(
+            writer,
+            index=False,
+            sheet_name="GRO CAPITAL Leads"
+        )
+
+    st.download_button(
+        "DOWNLOAD BUSINESS LEADS EXCEL",
+        data=output.getvalue(),
+        file_name="GRO_CAPITAL_Business_Leads.xlsx",
+        mime=(
+            "application/vnd.openxmlformats-officedocument."
+            "spreadsheetml.sheet"
+        ),
+        use_container_width=True
+    )
+
+# ==========================================
+# 18. FOOTER
+# ==========================================
+
+st.divider()
+
+st.markdown("""
+<div style="
+text-align:center;
+padding:20px;
+background:#102A43;
+border-radius:12px;
+color:white;
+">
+<h3 style="color:#36B58A !important;">
+GRO CAPITAL
+</h3>
+<p style="color:white;">
+Business Loan Lead Management System
+</p>
+<small style="color:#C9A75C;">
+Professional Business Research
+</small>
+</div>
+""", unsafe_allow_html=True)
