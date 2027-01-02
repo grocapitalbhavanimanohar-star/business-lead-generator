@@ -96,6 +96,19 @@ section[data-testid="stSidebar"] {
 section[data-testid="stSidebar"] * {
     color: white !important;
 }
+/* Search Radius slider - Green color */
+.stSlider [data-baseweb="slider"] div[role="slider"] {
+    background-color: #00C853 !important;
+    border-color: #00C853 !important;
+}
+
+.stSlider [data-baseweb="slider"] div[data-testid="stSliderTrack"] {
+    background-color: #00C853 !important;
+}
+
+.stSlider [data-baseweb="slider"] div[data-testid="stSliderProgress"] {
+    background-color: #00C853 !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -134,6 +147,7 @@ border-bottom:5px solid #C9A75C;
 <p>Discover Businesses | Connect with Decision Makers</p>
 </div>
 """, unsafe_allow_html=True)
+
 
 st.divider()
 
