@@ -96,18 +96,16 @@ section[data-testid="stSidebar"] {
 section[data-testid="stSidebar"] * {
     color: white !important;
 }
-/* Search Radius - Green Slider */
-[data-testid="stSlider"] [role="slider"] {
-    background-color: #00C853 !important;
-    border-color: #00C853 !important;
+/* Reduce input box size */
+.stTextInput input {
+    height: 38px !important;
+    max-width: 450px !important;
 }
 
-[data-testid="stSlider"] [data-baseweb="slider"] > div > div {
-    background-color: #00C853 !important;
-}
-
-[data-testid="stSlider"] [data-baseweb="slider"] {
-    accent-color: #00C853 !important;
+/* Reduce dropdown box size */
+.stSelectbox div[data-baseweb="select"] {
+    max-width: 450px !important;
+    min-height: 38px !important;
 }
 </style>
 """, unsafe_allow_html=True)
