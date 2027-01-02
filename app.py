@@ -82,7 +82,7 @@ div[data-testid="stMetric"] {
     background: white;
     border: 1px solid #c9dfef;
     border-radius: 14px;
-    padding: 18px;
+    padding: 12px;
 }
 
 label {
@@ -106,26 +106,26 @@ st.markdown("""
 <style>
 .gro-banner h1 {
     color: #FFFFFF !important;
-    font-size: 46px !important;
+    font-size: 32px !important;
     font-weight: 800 !important;
     letter-spacing: 3px;
 }
 
 .gro-banner h3 {
     color: #FFD778 !important;
-    font-size: 27px !important;
+    font-size: 20px !important;
     font-weight: 700 !important;
 }
 
 .gro-banner p {
     color: #FFFFFF !important;
-    font-size: 17px !important;
+    font-size: 13px !important;
 }
 </style>
 
 <div class="gro-banner" style="
 background:linear-gradient(120deg,#102A43,#087F68);
-padding:40px 20px;
+padding:18px 12px;
 border-radius:16px;
 text-align:center;
 border-bottom:5px solid #C9A75C;
