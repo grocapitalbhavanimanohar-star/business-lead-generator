@@ -90,23 +90,13 @@ label {
 }
 
 section[data-testid="stSidebar"] {
-    background: #10243e;
+    background: #10253e;
 }
 
 section[data-testid="stSidebar"] * {
     color: white !important;
 }
-/* Reduce input box size */
-.stTextInput input {
-    height: 38px !important;
-    max-width: 450px !important;
-}
 
-/* Reduce dropdown box size */
-.stSelectbox div[data-baseweb="select"] {
-    max-width: 450px !important;
-    min-height: 38px !important;
-}
 </style>
 """, unsafe_allow_html=True)
 
