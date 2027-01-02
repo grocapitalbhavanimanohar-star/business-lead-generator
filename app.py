@@ -35,7 +35,7 @@ html, body, [class*="css"] {
 
 .block-container {
     padding-top: 2rem;
-    max-width: 1300px;
+    max-width: 1450px;
 }
 
 h1 {
@@ -133,8 +133,8 @@ text-align:center;
 border-bottom:5px solid #C9A75C;
 ">
 <h1>GRO CAPITAL</h1>
-<h3>Business Loan Lead Generator</h3>
 <p>Discover Businesses | Connect with Decision Makers</p>
+<h3>Business Loan Lead Generator</h3>
 </div>
 """, unsafe_allow_html=True)
 
